@@ -42,3 +42,5 @@ scope.document.createElement=()=>({getContext:()=>({drawImage(){},getImageData:(
 vm.runInContext("Object.assign(ctx,{drawImage(){},strokeRect(){},fillText(){},fillRect(){},measureText(){return {width:20}}}); canvas.width=360;canvas.height=220;photo={};detect()",scope);
 check("boxes.length",3);
 console.log('12 more checks passed, including synthetic three-card detection.');
+check("ocrQuery('58/102')","58/102");
+console.log('26 checks passed.');

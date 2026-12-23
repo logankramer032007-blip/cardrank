@@ -34,3 +34,5 @@ Use up to six images per queue. The browser processes crops sequentially to limi
 Collection totals include quantities, across all binders. Search filters change the list only. Targets are local indicators based on recorded raw sales. There are no push notifications. Grading gain equals the sale-price difference after percentage fees minus grading and additional shipping per card. Enter your own fees. Break-even rounds up to a cent. No grade probability is assumed.
 
 History stores up to 365 daily edit snapshots and displays the last 30. Recorded sales support period statistics. The optional adjusted median excludes extreme values only from that statistic, never from raw rankings. CSV exports the entire collection with one row per grade or sale. Repeated quantities are metadata for the same entry, not additional copies.
+
+Use All scans to filter by the photo timestamp. It retains only links to confirmed collection entries. Merged entries show all copies, including copies from other scans. Original photos are not persisted.
