@@ -26,3 +26,11 @@ Documentation: https://developer.ebay.com/develop/get-started/get-started-on-a-b
 ## Development
 
 Run `node test.mjs` for local core logic checks; serve this directory via `python3 -m http.server 8000`. Deploy GitHub Pages from main/root. The OCR model and public catalog load over the internet. No photos leave the browser. Card recognition is best-effort and requires user confirmation; it is not a card grader or authenticity checker.
+
+## Collection workspace
+
+Use up to six images per queue. The browser processes crops sequentially to limit memory use. The OCR worker loads on demand. Color comparisons can reorder the first eight English text candidates when catalog thumbnails allow cross-origin access. This is a heuristic, not a confidence score. Check the set and finish. The photo labels use confirmed collection entries with recorded raw comps, with rank local to that photo. Draw, rotate or use the grid to correct boundaries. Closing a photo clears its review. Only confirmed entries, settings and daily collection totals persist on this device.
+
+Collection totals include quantities, across all binders. Search filters change the list only. Targets are local indicators based on recorded raw sales. There are no push notifications. Grading gain equals the sale-price difference after percentage fees minus grading and additional shipping per card. Enter your own fees. Break-even rounds up to a cent. No grade probability is assumed.
+
+History stores up to 365 daily edit snapshots and displays the last 30. Recorded sales support period statistics. The optional adjusted median excludes extreme values only from that statistic, never from raw rankings. CSV exports the entire collection with one row per grade or sale. Repeated quantities are metadata for the same entry, not additional copies.
