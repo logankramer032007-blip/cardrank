@@ -36,6 +36,11 @@ function embed(ix, px) {
   for (let d = 0; d < ix.D; d++) { let a = 0; const o = d * NF; for (let i = 0; i < NF; i++) a += ix.W[o + i] * f[i]; e[d] = a; n += a * a }
   n = Math.sqrt(n) || 1; for (let d = 0; d < ix.D; d++) e[d] /= n; return e;
 }
+/** Printed detail relative to brightness, ignoring the outer edge. Low for tables, page film and empty pockets. */
+function detail(px) {
+  const b = new Float32Array(352); let m = 0; for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) b[(y >> 2) * 16 + (x >> 2)] += px[(y * PW + x) * 4 + 1] / 16;
+  for (const v of b) m += v / 352; let s = 0, n = 0; for (let y = 3; y < 19; y++) for (let x = 3; x < 13; x++) { const i = y * 16 + x; s += (b[i] - (b[i - 1] + b[i + 1] + b[i - 16] + b[i + 16]) / 4) ** 2; n++ } return Math.sqrt(s / n) / (m + 20);
+}
 const simTo = (ix, e, i) => { let a = 0; for (let d = 0, o = i * ix.D; d < ix.D; d++) a += e[d] * ix.E[o + d]; return a * ix.inv[i] };
 function search(ix, e, k) { // coarse pass on the 40 strongest dimensions, exact pass on the survivors
   const N = 120, bi = new Int32Array(N).fill(-1), bs = new Float32Array(N).fill(-9); let min = -9, at = 0, en = 0;
@@ -193,8 +198,7 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
       if (p.n < 3 || clash(p.q, found, .15) || clash(p.q, shapes, .15)) continue; const [w, h] = dims(p.q);
       if (Math.abs(w / h - RATIO) > .07 || (med ? h < med * .88 || h > med * 1.12 : area(p.q) < W * H * .03)) continue;
       // empty pockets and wood grain are flat; printed cards are not
-      const px = S.warp(p.q, PW, PH); let m = 0, v = 0; for (let i = 0; i < PW * PH; i++) m += px[i * 4 + 1]; m /= PW * PH; for (let i = 0; i < PW * PH; i++) v += (px[i * 4 + 1] - m) ** 2;
-      if (Math.sqrt(v / (PW * PH)) < 24) continue;
+      if (detail(S.warp(p.q, PW, PH)) < .075) continue;
       shapes.push(scored.find(s => s.raw === p.q));
     }
   } else for (const c of scored) if (!found.includes(c) && !clash(c.q, found)) { // hand-drawn box: snap to the card it roughly covers
@@ -247,6 +251,6 @@ async function resolve(cv, img, ix, cards, loadRef, ocr) {
   S.free(); rgba.delete(); return out;
 }
 const REFW = .5;
-const api = { resolve, loadIndex, analyze, search, embed, features, compareRefs, Sampler, normalize, dims, center, overlap, T, PW, PH };
+const api = { detail, resolve, loadIndex, analyze, search, embed, features, compareRefs, Sampler, normalize, dims, center, overlap, T, PW, PH };
 root.Vision = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

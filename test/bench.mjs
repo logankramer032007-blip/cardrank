@@ -20,6 +20,7 @@ for (const s of JSON.parse(readFileSync(dir + '/scenes.json', 'utf8'))) {
     if (m.matched) (ok ? right : wrong).push(m.sim); const o = m.top.find(x => name.get(x.id) !== name.get(m.top[0].id)); if (ok) lists.push(m.sim - (o?.s ?? 0))
     if (process.env.V && !ok) console.log('WRONG', s.name, s.file, t.id, name.get(t.id), '->', m.top[0], name.get(m.top[0].id), m.matched)
   }
+  if (process.env.V) for (const c of r.cards) if (!used.has(c)) console.log('EXTRA', s.name, s.file, s.w, s.h, 'matched', c.matched, c.sim, name.get(c.top[0].id), JSON.stringify(c.quad.map(p => p.map(Math.round))), 'near', JSON.stringify(s.truth.map(t => [t.id, +V.overlap(c.quad, t.quad).toFixed(2)]).filter(x => x[1])))
   R.falseBoxes += r.cards.length - used.size
 }
 const pct = (a, p) => { a = [...a].sort((x, y) => x - y); return a.length ? +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(3) : null }, all = { cards: 0, found: 0, sameName: 0, exact: 0, artOnly: 0, sure: 0, sureWrong: 0, inTop12: 0, falseBoxes: 0, ms: 0, photos: 0 }
