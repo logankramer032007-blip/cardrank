@@ -1,38 +1,90 @@
 # CardRank
 
-Mobile-first Pokémon card scanner and eBay sold-comp collection tracker. Static site: no build, database, API key or subscription required for the basic workflow.
+Photograph a page of Pokémon cards and see each one identified, priced and ranked. Live at https://logankramer032007-blip.github.io/cardrank/
 
-## Using the site
+Static site on GitHub Pages plus one scheduled GitHub Action. No server, no API keys, no paid services. **Running cost: $0 per month.**
 
-1. Take a photo of separated, upright cards against a contrasting background. Auto-detection is best-effort; use rows/columns or draw your own card boxes if necessary.
-2. Identify cards. Browser-based Tesseract OCR suggests names and printed numbers; TCGdex provides real catalog matches. Confirm card artwork, exact set, number, variant, edition and language before adding.
-3. Use each grade's **eBay sold** link. Confirm a single matching card actually sold; exclude unknown accepted offers, bundles, mismatched grades, reproductions and counterfeit cards. Record its actual USD price, date and item URL.
-4. Raw prices rank high-to-low by default. PSA grades are separate. The total excludes unpriced cards. Collection data is stored locally in the browser; export CSV to keep a copy.
+## How it fits together
 
-## Sold feed (optional, not activated)
+| Part | Files |
+|---|---|
+| Interface | `index.html`, `css/app.css`, `js/app.js`, `js/chart.js` |
+| Card finding and matching | `js/vision.js` (in a Web Worker, `js/worker.js`), queue and number reading in `js/scanner.js` |
+| Prices, confidence, sales, grading, import/export (pure functions) | `js/core.js` |
+| Catalog, prices, history: download and cache | `js/data.js` |
+| Saved collection (IndexedDB) | `js/store.js` |
+| Offline app shell | `sw.js`, `manifest.webmanifest` |
+| Daily data job | `.github/workflows/market-data.yml`, `scripts/` |
+| Tests | `test/`, `.github/workflows/recognition-benchmark.yml` |
 
-The official eBay Marketplace Insights API is restricted and not open to new developers. Standard Browse search returns current listings, not historical transactions. CardRank does not scrape eBay or use asking prices. No paid service has been purchased.
+The daily job publishes to the `market-data` branch as a single replaced commit, so the repository does not grow. The site reads it from raw.githubusercontent.com and re-downloads a file only when its hash in `versions.json` changes.
 
-An optional reference worker, `sold-worker.mjs`, queries the official Marketplace Insights endpoint using approved access. To activate:
-- Obtain approved Marketplace Insights access and a valid server-side access token with the appropriate scope, and the authorized trading-card category ID.
-- Deploy the worker only after configuring server-side token renewal, caching and rate limiting. Configure secrets `EBAY_ACCESS_TOKEN`, `EBAY_CATEGORY_ID` and `ALLOWED_ORIGIN` (the exact Pages origin). Never commit a credential or expose it in frontend JavaScript. CORS is not authentication: protect the production worker from misuse.
-- Set `SOLD_FEED` in index.html to the approved worker endpoint.
-- Fetch returned sold transactions from the grade-specific recording dialog, verify the title, exact version, and grade, then record. Search results are candidates rather than automatically assumed exact matches.
+`market-data` files: `catalog.json` (sets, cards, finishes, marketplace product IDs), `prices.json` (cents: `[market, low, mid, 7-day %, 30-day %, 30-day low, 30-day high]` per TCGplayer product and finish; `[trend, 1d, 7d, 30d, low]` standard then reverse for Cardmarket; ECB rate), `history/<set>.json` (daily for 35 days, weekly to 400 days, then about monthly), `movers.json`, `art.bin` + `art.json` (recognition index), `status.json`.
 
-The worker has not been live-tested with eBay credentials and is intentionally inactive. It uses the API's lastSoldPrice and lastSoldDate, not active-list price. A licensed alternative can use the same JSON contract (`{sales:[{price,date,url,title,condition,source}]}`), with real eBay sold prices only.
+## Recognition
 
-Documentation: https://developer.ebay.com/develop/get-started/get-started-on-a-buying-application ; https://developer.ebay.com/api-docs/buy/ref-buy-browse-filters.html ; https://tcgdex.dev/rest/cards
+1. OpenCV.js proposes card-shaped outlines at several thresholds.
+2. Each outline is straightened, reduced to 128 numbers and compared with an index of about 21,000 reference pictures. The projection is trained to ignore light, blur, glare and small misalignment. Only outlines that match a card are accepted, and their corners are then fine-tuned.
+3. Rows and columns of found cards predict where missed neighbours are.
+4. When a picture was printed more than once, only the pixels where the printings differ are compared. If that is not decisive, the collector number is read with Tesseract. If that fails too, the card is marked for a check.
 
-## Development
+Photos never leave the device. Only small reference pictures are downloaded.
 
-Run `node test.mjs` for local core logic checks; serve this directory via `python3 -m http.server 8000`. Deploy GitHub Pages from main/root. The OCR model and public catalog load over the internet. No photos leave the browser. Card recognition is best-effort and requires user confirmation; it is not a card grader or authenticity checker.
+### Measured results
 
-## Collection workspace
+The benchmark workflow composes test photos from real card pictures (binder pages, tables, tilt, glare, low light, touching cards) and writes results to the `bench-results` branch. Latest numbers are there. **These are synthetic scenes, not real photographs,** so expect lower accuracy on real photos, heavy foil and strong glare. Number reading and finish detection are not part of the benchmark.
 
-Use up to six images per queue. The browser processes crops sequentially to limit memory use. The OCR worker loads on demand. Color comparisons can reorder the first eight English text candidates when catalog thumbnails allow cross-origin access. This is a heuristic, not a confidence score. Check the set and finish. The photo labels use confirmed collection entries with recorded raw comps, with rank local to that photo. Draw, rotate or use the grid to correct boundaries. Closing a photo clears its review. Only confirmed entries, settings and daily collection totals persist on this device.
+## Values
 
-Collection totals include quantities, across all binders. Search filters change the list only. Targets are local indicators based on recorded raw sales. There are no push notifications. Grading gain equals the sale-price difference after percentage fees minus grading and additional shipping per card. Enter your own fees. Break-even rounds up to a cent. No grade probability is assumed.
+**Raw.** The TCGplayer market price for the exact finish. Cardmarket (converted at the ECB rate) is a cross-check, and is used alone only when TCGplayer has nothing usable. One finish never borrows another's price.
 
-History stores up to 365 daily edit snapshots and displays the last 30. Recorded sales support period statistics. The optional adjusted median excludes extreme values only from that statistic, never from raw rankings. CSV exports the entire collection with one row per grade or sale. Repeated quantities are metadata for the same entry, not additional copies.
+`scripts/backtest.mjs` compared estimators on 29,211 forecasts from published history (23 Dec 2026). Median error after 7 / 30 days: latest price 0.4% / 4.1%, 30-day median 2.1% / 4.5%, a 50/30/20 blend of 0-30, 31-90 and 91-180 days 7.5% / 10.3%. The latest price is used. This tests how well it predicts TCGplayer's own later market price. It does not test actual sale prices.
 
-Use All scans to filter by the photo timestamp. It retains only links to confirmed collection entries. Merged entries show all copies, including copies from other scans. Original photos are not persisted.
+**Stale quotes.** If the cheapest copy for sale asks more than four times the market price, the price is withheld. Above 1.6 times, confidence drops.
+
+**Recorded sales.** Three or more sales you record replace the marketplace price: weighted median, 50/30/20 by period, renormalised when a period is empty, with weight reduced for periods holding one or two sales. Outliers are flagged on a log scale (median absolute deviation) unless other sales support the new level. With under three sales in 180 days the window grows to 12 months. The 50/30/20 weights here are an untested assumption, because no free source of individual sales exists to test them on.
+
+**Graded.** Only from sales you record. Never estimated from the raw price.
+
+**Confidence** starts at Moderate and moves with: number of marketplaces, how closely they agree, 30-day stability, price age, exact finish, and number of recorded sales. The reasons are listed on every card. It is a category, not a probability.
+
+## Price sources
+
+| Source | Status | Cost | Raw | Graded | Single sales | History | Notes |
+|---|---|---|---|---|---|---|---|
+| TCGplayer via [TCGCSV](https://tcgcsv.com/docs) | **In use** | Free, no key | Yes | No | No | Daily archives | Read once a day as its guidelines ask. TCGplayer's own API is closed to new developers |
+| Cardmarket price guide | **In use** | Free, no key | Yes | No | No | 1, 7, 30-day averages | Public daily file, euros |
+| TCGdex | **In use** (catalog, pictures) | Free | Same prices as above | No | No | No | Its prices come from the two sources above, so they are not counted again |
+| ECB | **In use** | Free | | | | | Euro rate |
+| Pokémon TCG API | Not added | Free | Yes | No | No | No | Repeats TCGplayer and Cardmarket |
+| Pokémon Price Tracker | Needs your decision | Free 100 credits a day, personal use only. $9.99 a month for 20,000 a day. Commercial licence from $99 a month | Yes | PSA and others | eBay-based | 3 days free, 6 months paid | Best route to graded prices. Needs an account and a small server to hide the key |
+| PokeTrace, CompSniper, CompsAPI | Not added | Free tiers 100 to 250 requests | Yes | Varies | Varies | Varies | Need accounts. Terms for public display not confirmed |
+| eBay Marketplace Insights | Blocked | | | | Yes | 90 days | Limited release, approved partners only. `sold-worker.mjs` is an untested reference |
+| PriceCharting, JustTCG, PokeData, Collectr, Goldin, Heritage, Fanatics Collect, MySlabs, PSA APR and population | Not evaluated in depth | | | | | | Not integrated. Pages are not scraped |
+
+## Develop
+
+```
+git fetch origin market-data && mkdir -p data && git archive origin/market-data | tar -x -C data
+python3 -m http.server 8011        # localhost reads ./data; add ?live to use published data
+node --test test/core.test.mjs     # logic
+python test/ui.py binder.jpg table.jpg out/    # full interface test (Playwright, Chrome)
+node test/bench.mjs data scenes    # recognition
+```
+
+There are no environment variables or secrets. Push to `main` to deploy. When changing shell files, raise the version in `sw.js`.
+
+## Maintenance
+
+- The data job runs daily at about 21:47 UTC. If a source fails, the last good prices stay and Settings shows the failure. To run it by hand: Actions, Market data, Run workflow. `reindex` rebuilds the recognition index.
+- GitHub may pause scheduled jobs in repositories with no activity for 60 days. Re-enable under Actions.
+- The first version of the site is on the `backup-chatgpt-v1` branch.
+
+## Known limits
+
+- English cards only. Finish, 1st Edition stamps and condition are not detected from photos, so check the finish on valuable cards.
+- Sources do not separate conditions. Values are for near mint copies.
+- The collection is stored in one browser. Use Settings, Download backup.
+- Results are estimates, not appraisals, and cannot verify authenticity or predict a grade.
+
+Unaffiliated with Nintendo, The Pokémon Company, TCGplayer, Cardmarket, eBay or PSA. Card data from TCGdex (MIT). OpenCV.js (Apache 2.0) and Archivo (OFL) are bundled in `vendor/`.
