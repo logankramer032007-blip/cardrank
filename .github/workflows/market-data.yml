@@ -1,0 +1,51 @@
+name: Market data
+# Publishes catalog, prices, history and the artwork index to the market-data branch (one commit, replaced daily).
+on:
+  schedule: [{ cron: '47 21 * * *' }]
+  workflow_dispatch:
+    inputs:
+      backfill: { type: boolean, default: false, description: Download missing history archives }
+      reindex: { type: boolean, default: false, description: Rebuild the artwork index from scratch }
+  push:
+    branches: [main]
+    paths: ['.github/workflows/market-data.yml', 'scripts/build-catalog.ts', 'scripts/build-art-index.py', 'scripts/features.py']
+permissions: { contents: write }
+concurrency: { group: market-data }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q numpy opencv-python-headless aiohttp && sudo apt-get install -y -qq p7zip-full >/dev/null
+      - name: Restore current data
+        run: |
+          mkdir -p data
+          if git fetch --depth 1 origin market-data; then git archive FETCH_HEAD | tar -x -C data; fi
+      - name: Card catalog
+        run: |
+          git clone -q --depth 1 https://github.com/tcgdex/cards-database /tmp/db
+          bun scripts/build-catalog.ts /tmp/db data
+      - name: Prices and history
+        run: |
+          if [ ! -f data/prices.json ] || [ "${{ inputs.backfill }}" = "true" ]; then F=--backfill; fi
+          node scripts/sync-prices.mjs data $F
+      - name: Artwork index
+        id: art
+        continue-on-error: true
+        run: |
+          if [ ! -f data/art.json ] || [ "${{ inputs.reindex }}" = "true" ]; then F=--full; fi
+          cd scripts && python build-art-index.py ../data $F
+      - name: Publish
+        run: |
+          cd data && rm -rf .tmp
+          test -s prices.json && test -s catalog.json
+          echo 'Generated data for CardRank. See README on main for sources and terms.' > README.md
+          git init -q -b market-data && git add -A
+          git -c user.name='CardRank bot' -c user.email='noreply@github.com' commit -qm "Market data $(date -u +%F)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" market-data
+      - if: steps.art.outcome == 'failure'
+        run: exit 1
