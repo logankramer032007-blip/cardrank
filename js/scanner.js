@@ -7,7 +7,7 @@ function call(msg, transfer = [], onProgress) {
   return new Promise((ok, no) => { const id = ++seq; calls.set(id, { ok, no, onProgress }); worker.postMessage({ ...msg, id }, transfer) })
 }
 function start() {
-  worker = new Worker('js/worker.js?v=4')
+  worker = new Worker('js/worker.js?v=5')
   worker.onmessage = ({ data: m }) => { const c = calls.get(m.id); if (!c) return; if (m.type === 'progress') return c.onProgress?.(m); calls.delete(m.id); m.type === 'error' ? c.no(Error(m.message)) : c.ok(m) }
   worker.onerror = e => { for (const c of calls.values()) c.no(Error(e.message || 'Recognition engine could not start')); calls.clear(); worker = null; readyP = null }
 }
@@ -40,11 +40,14 @@ function firstFinish(card, prices) { // the plainest finish that has a price
 }
 export const defaultFinish = firstFinish
 
+// Below this similarity the best match is a guess: in the benchmark every wrong match scored under .71 and 99% of right ones over .83.
+const WEAK = .74
 function toCard(r, extra, prices) {
-  const cands = r.top.map(t => t.id).filter(id => D.card(id)), c = { quad: r.quad, top: cands, sim: r.sim, crop: thumb(extra.crop), footer: r.matched ? extra.footer : null, state: !r.matched || !cands.length ? 'none' : r.sure ? 'ok' : 'check', near: r.top.filter(t => t.score !== undefined).map(t => t.id) }
+  const cands = r.top.map(t => t.id).filter(id => D.card(id)), c = { quad: r.quad, top: cands, sim: r.sim, crop: thumb(extra.crop), footer: r.matched ? extra.footer : null, weak: r.matched && r.sim < WEAK, state: !r.matched || !cands.length || r.sim < WEAK ? 'none' : r.sure ? 'ok' : 'check', near: r.top.filter(t => t.score !== undefined).map(t => t.id) }
   if (c.state !== 'none') { c.id = cands[0]; c.v = firstFinish(D.card(c.id), prices) }
   c.why = c.state === 'ok' ? 'Artwork matches one printing' : c.state === 'check' ? 'Artwork matches, but this picture was printed more than once' : 'No match in the English catalog'
   if (c.state === 'check' && c.near.length < 2) c.why = 'Weak match. Compare it with your card.'
+  if (c.weak) c.why = 'Not sure what this is, so it is not priced. Pick the card, or retake the photo with less glare.'
   return c
 }
 /** Black text on white from one corner of the strip: subtracts the local background, so card colour and foil fade out. */
@@ -58,14 +61,14 @@ function corner(f, right, light) {
   const k = document.createElement('canvas'), o = document.createElement('canvas'); k.width = w; k.height = h; k.getContext('2d').putImageData(out, 0, 0); o.width = w * 1.6 + 40; o.height = h * 1.6 + 40; const t = o.getContext('2d'); t.fillStyle = '#fff'; t.fillRect(0, 0, o.width, o.height); t.imageSmoothingQuality = 'high'; t.drawImage(k, 20, 20, w * 1.6, h * 1.6); return o
 }
 async function readFooters(job, cards, prices, update) {
-  const todo = cards.filter(c => c.footer && c.state === 'check'); if (!todo.length) return
+  const todo = cards.filter(c => c.footer && (c.state === 'check' || c.weak)); if (!todo.length) return
   let w; try { w = await ocr() } catch { return }
   for (const c of todo) {
     if (job.cancelled) return
     try {
       const near = [...new Set([...c.near, ...c.top.slice(0, 12)])].map(D.card).filter(Boolean).map(x => ({ id: x.id, number: x.localId, total: x.total })); let hit = null
       for (const [right, light] of [[true, false], [false, false], [false, true], [true, true]]) { const { data } = await w.recognize(corner(c.footer, right, light)); if (hit = readNumber(data.text, near)) break }
-      if (hit && c.state === 'check' && !c.edited) { c.id = hit; c.v = firstFinish(D.card(hit), prices); c.state = 'ok'; c.why = 'Artwork matches and the printed number was read'; c.top = [hit, ...c.top.filter(x => x !== hit)] }
+      if (hit && (c.state === 'check' || c.weak) && !c.edited) { c.id = hit; c.v = firstFinish(D.card(hit), prices); c.state = 'ok'; c.weak = false; c.why = 'Artwork matches and the printed number was read'; c.top = [hit, ...c.top.filter(x => x !== hit)] }
     } catch {} finally { c.footer = null }
     update()
   }

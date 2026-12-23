@@ -26,7 +26,7 @@ The daily job publishes to the `market-data` branch as a single replaced commit,
 1. OpenCV.js proposes card-shaped outlines at several thresholds.
 2. Each outline is straightened, reduced to 128 numbers and compared with an index of about 21,000 reference pictures. The projection is trained to ignore light, blur, glare and small misalignment. Only outlines that match a card are accepted, and their corners are then fine-tuned.
 3. Rows and columns of found cards predict where missed neighbours are.
-4. When a picture was printed more than once, only the pixels where the printings differ are compared. If that is not decisive, the collector number is read with Tesseract. If that fails too, the card is marked for a check.
+4. When a picture was printed more than once, only the pixels where the printings differ are compared. If that is not decisive, the collector number is read with Tesseract. If that fails too, the card is marked for a check. Matches under 0.74 similarity are shown as "Not sure" and are not named or priced.
 
 Photos never leave the device. Only small reference pictures are downloaded.
 
@@ -57,7 +57,7 @@ The benchmark workflow composes test photos from real card pictures (binder page
 | TCGdex | **In use** (catalog, pictures) | Free | Same prices as above | No | No | No | Its prices come from the two sources above, so they are not counted again |
 | ECB | **In use** | Free | | | | | Euro rate |
 | Pokémon TCG API | Not added | Free | Yes | No | No | No | Repeats TCGplayer and Cardmarket |
-| Pokémon Price Tracker | Needs your decision | Free 100 credits a day, personal use only. $9.99 a month for 20,000 a day. Commercial licence from $99 a month | Yes | PSA and others | eBay-based | 3 days free, 6 months paid | Best route to graded prices. Needs an account and a small server to hide the key |
+| Pokémon Price Tracker | Needs an account and key | Free 100 credits a day. Its licensing page (checked 23 Dec 2026) allows showing averages on a free site with no ads, affiliate links or paid tier. Commercial use needs a Business plan | Yes | PSA and others | eBay-based | 3 days free, 6 months paid | Best route to graded prices. The key must stay in a GitHub secret. Redistributing the data itself is not allowed |
 | PokeTrace, CompSniper, CompsAPI | Not added | Free tiers 100 to 250 requests | Yes | Varies | Varies | Varies | Need accounts. Terms for public display not confirmed |
 | eBay Marketplace Insights | Blocked | | | | Yes | 90 days | Limited release, approved partners only. `sold-worker.mjs` is an untested reference |
 | PriceCharting, JustTCG, PokeData, Collectr, Goldin, Heritage, Fanatics Collect, MySlabs, PSA APR and population | Not evaluated in depth | | | | | | Not integrated. Pages are not scraped |
