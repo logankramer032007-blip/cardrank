@@ -1,0 +1,37 @@
+name: Recognition benchmark
+# Composes synthetic photos from real reference images, scans them against the full index, commits only the numbers.
+on:
+  workflow_dispatch:
+  push: { branches: [main], paths: ['js/vision.js', 'test/bench.mjs', 'test/make_scenes.py', '.github/workflows/recognition-benchmark.yml'] }
+permissions: { contents: write }
+concurrency: { group: bench, cancel-in-progress: true }
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -q numpy opencv-python-headless --break-system-packages
+      - run: git fetch -q --depth 1 origin market-data && mkdir data && git archive FETCH_HEAD | tar -x -C data
+      - name: Sample reference images
+        run: |
+          node -e '
+          const fs=require("fs"),c=JSON.parse(fs.readFileSync("data/catalog.json")),a=JSON.parse(fs.readFileSync("data/art.json"));let s=20261223;const rnd=()=>(s=Math.imul(s^s>>>15,2246822519)+0x9e3779b9|0,(s>>>0)/2**32);
+          const src=new Map(a.ids.map((id,i)=>[id,a.src[i]])),pool=c.cards.filter(x=>src.get(c.sets[x[0]][0]+"-"+x[1])==="1");fs.mkdirSync("imgs");
+          (async()=>{for(let i=0;i<450;i++){const x=pool[Math.floor(rnd()*pool.length)],t=c.sets[x[0]],id=t[0]+"-"+x[1];try{const r=await fetch(`https://assets.tcgdex.net/en/${t[2]}/${t[0]}/${x[1]}/high.webp`,{headers:{"User-Agent":"CardRank/2.0"}});if(r.ok)fs.writeFileSync("imgs/"+id+".webp",Buffer.from(await r.arrayBuffer()))}catch{}}})()'
+          python -c '
+          import glob,cv2,numpy as np
+          for f in glob.glob("imgs/*.webp"):
+              im=cv2.imread(f,-1)
+              if im is None: continue
+              if im.shape[2]==4:
+                  a=im[...,3:]/255.; im=(im[...,:3]*a+20*(1-a)).astype(np.uint8)
+              cv2.imwrite(f[:-5]+".png",im)'
+          ls imgs/*.png | wc -l
+      - run: REPS=4 python test/make_scenes.py imgs scenes && V=1 node test/bench.mjs data scenes report.json | tee bench.txt
+      - name: Save results
+        run: |
+          git switch -q --orphan bench-results && git rm -rfq --cached . 2>/dev/null || true
+          git add -f report.json bench.txt && git -c user.name='CardRank bot' -c user.email='noreply@github.com' commit -qm 'Benchmark results' && git push -qf origin HEAD:bench-results
