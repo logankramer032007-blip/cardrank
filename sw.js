@@ -1,5 +1,5 @@
 // App shell for offline use. Market data has its own versioned cache (js/data.js).
-const V = 'cardrank-app-2026-12-23d', SHELL = ['./', 'css/app.css?v=2', 'js/app.js?v=2', 'js/core.js', 'js/theme.js', 'js/data.js', 'js/store.js', 'js/chart.js', 'js/scanner.js', 'js/worker.js', 'js/vision.js?v=2', 'vendor/archivo.woff2', 'icons/icon.svg', 'manifest.webmanifest']
+const V = 'cardrank-app-2026-12-23e', SHELL = ['./', 'css/app.css?v=2', 'js/app.js?v=2', 'js/core.js', 'js/theme.js', 'js/data.js', 'js/store.js', 'js/chart.js', 'js/scanner.js', 'js/worker.js', 'js/vision.js?v=3', 'vendor/archivo.woff2', 'icons/icon.svg', 'manifest.webmanifest']
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())))
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('cardrank-app-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())))
 self.addEventListener('fetch', e => {

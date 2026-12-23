@@ -156,7 +156,9 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
   const found = [], shapes = [];
   const clash = (q, list, t = .3) => list.some(o => overlap(q, o.q) > t);
   let scored = props.map((p, i) => { if (i % 40 === 0) tick('detect', i / props.length); return { ...look(p.q), n: p.n, raw: p.q } }).sort((a, b) => b.top[0].s - a.top[0].s);
-  const accept = c => { found.push(c); tick('found', found.length) };
+  // A weak match must also look printed and be about the size of the other cards, or blank table and pocket areas slip in.
+  const real = c => { if (c.top[0].s >= .78) return true; if (detail(S.warp(c.q, PW, PH)) < .06) return false; const strong = found.filter(f => f.top[0].s >= .78).map(f => dims(f.q)[1]).sort((a, b) => a - b), m = strong[strong.length >> 1], h = dims(c.q)[1]; return !m || (h > m * .75 && h < m * 1.33) };
+  const accept = c => { if (!real(c)) return false; found.push(c); tick('found', found.length); return true };
   for (const c of scored) {
     if (c.top[0].s < .42) break;
     if (clash(c.q, found)) continue;
@@ -188,7 +190,7 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
           const dx = sx * k * w, dy = sy * k * h, p = a.q.map(v => [v[0] + ux[0] * dx + uy[0] * dy, v[1] + ux[1] * dx + uy[1] * dy]), pc = center(p);
           if (!inFrame(p) || clash(p, found) || tried.some(t => dist(t, pc) < w * .05)) continue;
           tried.push(pc); const b = local(p, 2, [1, .96]); if (b.top[0].s < .40) continue;
-          refine(b); if (b.top[0].s >= T.ACCEPT && inFrame(b.q) && !clash(b.q, found)) { accept(b); break }
+          refine(b); if (b.top[0].s >= T.ACCEPT && inFrame(b.q) && !clash(b.q, found) && accept(b)) break
         }
       }
     }
@@ -202,7 +204,7 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
       shapes.push(scored.find(s => s.raw === p.q));
     }
   } else for (const c of scored) if (!found.includes(c) && !clash(c.q, found)) { // hand-drawn box: snap to the card it roughly covers
-    const b = local(c.raw, 4, [1.06, .97, .88, .8]); if (b.top[0].s > .42) { refine(b); if (b.top[0].s >= T.ACCEPT) { accept(b); continue } }
+    const b = local(c.raw, 4, [1.06, .97, .88, .8]); if (b.top[0].s > .42) { refine(b); if (b.top[0].s >= T.ACCEPT && accept(b)) continue }
     shapes.push({ ...c, q: c.raw });
   }
   const cards = [...found, ...shapes].map(c => {

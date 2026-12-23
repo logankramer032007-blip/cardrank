@@ -1,5 +1,5 @@
 /* Recognition worker: photos are read here and never leave the device. */
-importScripts('vision.js?v=2', '../vendor/opencv.js')
+importScripts('vision.js?v=3', '../vendor/opencv.js')
 let engine, readyP, ix, meta
 // The OpenCV module may carry a then() method, so it must never be returned from an async function.
 const ready = () => readyP ??= new Promise((ok, no) => {

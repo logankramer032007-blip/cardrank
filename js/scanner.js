@@ -7,7 +7,7 @@ function call(msg, transfer = [], onProgress) {
   return new Promise((ok, no) => { const id = ++seq; calls.set(id, { ok, no, onProgress }); worker.postMessage({ ...msg, id }, transfer) })
 }
 function start() {
-  worker = new Worker('js/worker.js?v=2')
+  worker = new Worker('js/worker.js?v=3')
   worker.onmessage = ({ data: m }) => { const c = calls.get(m.id); if (!c) return; if (m.type === 'progress') return c.onProgress?.(m); calls.delete(m.id); m.type === 'error' ? c.no(Error(m.message)) : c.ok(m) }
   worker.onerror = e => { for (const c of calls.values()) c.no(Error(e.message || 'Recognition engine could not start')); calls.clear(); worker = null; readyP = null }
 }
