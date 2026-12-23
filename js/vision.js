@@ -192,6 +192,9 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
     for (const p of props) {
       if (p.n < 3 || clash(p.q, found, .15) || clash(p.q, shapes, .15)) continue; const [w, h] = dims(p.q);
       if (Math.abs(w / h - RATIO) > .07 || (med ? h < med * .88 || h > med * 1.12 : area(p.q) < W * H * .03)) continue;
+      // empty pockets and wood grain are flat; printed cards are not
+      const px = S.warp(p.q, PW, PH); let m = 0, v = 0; for (let i = 0; i < PW * PH; i++) m += px[i * 4 + 1]; m /= PW * PH; for (let i = 0; i < PW * PH; i++) v += (px[i * 4 + 1] - m) ** 2;
+      if (Math.sqrt(v / (PW * PH)) < 24) continue;
       shapes.push(scored.find(s => s.raw === p.q));
     }
   } else for (const c of scored) if (!found.includes(c) && !clash(c.q, found)) { // hand-drawn box: snap to the card it roughly covers
