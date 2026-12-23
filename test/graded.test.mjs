@@ -34,3 +34,7 @@ test('graded averages fill the grade tab with honest confidence', () => {
   assert.equal(C.valuation({ ...it, v: 1 }, 'PSA 10', card, feed(), now).level, 1, 'finishes that share a listing are low confidence'); assert.equal(C.valuation(it, 'PSA 10', card, {}, now).value, null)
 })
 test('three recorded sales replace the average, one does not', () => { const mk = n => C.cleanItem({ id: 'a-1', sales: { 'PSA 10': [1000, 1010, 1020].slice(0, n).map(sale) } }); assert.equal(C.valuation(mk(1), 'PSA 10', card, feed(), now).value, 950); assert.equal(C.valuation(mk(3), 'PSA 10', card, feed(), now).value, 1010) })
+test('grades that are out of order are marked low confidence', () => {
+  const g = (price) => ({ price, count: 99, days: 7 }), p = { graded: { 1: { at: now, grades: { 'PSA 7': g(1850), 'PSA 8': g(1395), 'PSA 9': g(1498), 'PSA 10': g(3330), 'CGC 9': g(4000) } } } }, it = C.cleanItem({ id: 'a-1' }), lv = k => C.valuation(it, k, card, p, now).level
+  assert.deepEqual(['PSA 7', 'PSA 8', 'PSA 9', 'PSA 10'].map(lv), [1, 1, 1, 3])
+})

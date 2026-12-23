@@ -88,6 +88,9 @@ export function valuation(item, grade, card, prices, now = Date.now()) {
     if (f && s.used < 3) {
       const shared = card.variants.some((o, i) => i !== item.v && o.tcg === v.tcg), age = (now - (feed.seen || feed.at)) / DAY; let level = f.count >= 20 && f.days && f.days <= 30 ? 3 : f.count >= 5 && f.days && f.days <= 90 ? 2 : 1
       why.push(`Average of sold listings on eBay and Fanatics Collect, ${f.count} tracked in total`, f.days ? `Based on the last ${f.days} days of sales` : 'Based on all tracked sales, which may be old')
+      // A higher grade should not sell for less. When it seems to, a few odd sales are behind one of the prices.
+      const [co, no] = grade.split(' '), odd = Object.entries(feed.grades).find(([k, x]) => { const [c, n] = k.split(' '); return c === co && (+n < +no ? x.price > f.price * 1.1 : +n > +no && x.price * 1.1 < f.price) })
+      if (odd) { level = 1; why.push(`${odd[0]} shows ${usd(odd[1].price)}, which does not fit with this price, so check recent sales`) }
       if (shared) { level = 1; why.push('These sales are not split by finish, so check yours before relying on it') }
       if (age > 14) { level = 1; why.push(`Checked ${Math.round(age)} days ago`) }
       if (s.value) why.push(`Your ${s.used} recorded sale${s.used > 1 ? 's' : ''} give ${usd(s.value)}. Three or more would be used instead`)
