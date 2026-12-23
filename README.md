@@ -58,7 +58,7 @@ The benchmark workflow composes test photos from real card pictures (binder page
 | TCGdex | **In use** (catalog, pictures) | Free | Same prices as above | No | No | No | Its prices come from the two sources above, so they are not counted again |
 | ECB | **In use** | Free | | | | | Euro rate |
 | Pokémon TCG API | Not added | Free | Yes | No | No | No | Repeats TCGplayer and Cardmarket |
-| Pokémon Price Tracker | Built, waiting for the server in `worker/` to be deployed | Free 100 credits a day, 2 per card. Its licensing page (checked 23 Dec 2026) allows showing averages on a free site with no ads, affiliate links or paid tier | No | PSA, BGS, CGC, SGC averages | Paid plan only | No | Blends eBay and Fanatics Collect sales. Must never go in the public `market-data` branch or any bulk export |
+| Pokémon Price Tracker | **In use** through the server in `worker/` | Free 100 credits a day, 2 per card. Its licensing page (checked 23 Dec 2026) allows showing averages on a free site with no ads, affiliate links or paid tier | No | PSA, BGS, CGC, SGC averages | Paid plan only | No | Blends eBay and Fanatics Collect sales. Must never go in the public `market-data` branch or any bulk export |
 | PokeTrace, CompSniper, CompsAPI | Not added | Free tiers 100 to 250 requests | Yes | Varies | Varies | Varies | Need accounts. Terms for public display not confirmed |
 | eBay Marketplace Insights | Blocked | | | | Yes | 90 days | Limited release, approved partners only |
 | PriceCharting, JustTCG, PokeData, Collectr, Goldin, Heritage, Fanatics Collect, MySlabs, PSA APR and population | Not evaluated in depth | | | | | | Not integrated. Pages are not scraped |
