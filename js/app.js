@@ -2,7 +2,7 @@ import * as C from './core.js'
 import * as D from './data.js'
 import * as Store from './store.js'
 import * as Scan from './scanner.js'
-import * as Graded from './graded.js'
+import * as Graded from './graded.js?v=5'
 import { chart, spark } from './chart.js'
 const { esc, usd, pct, sum, GRADES } = C, $ = s => document.querySelector(s), view = $('#view'), sheet = $('#sheet'), modal = $('#modal')
 const I = (d, s = 20) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`

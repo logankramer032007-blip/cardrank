@@ -1,6 +1,6 @@
 // Graded averages, looked up one card at a time and only for cards the visitor opens or owns.
 import * as Store from './store.js'
-import { GRADED_URL } from './config.js'
+import { GRADED_URL } from './config.js?v=5'
 const base = ['localhost', '127.0.0.1'].includes(location.hostname) ? new URLSearchParams(location.search).get('graded') || GRADED_URL : GRADED_URL
 const WEEK = 7 * 864e5, inflight = new Map(); let known = {}, loaded, blockedUntil = 0
 export const state = { on: !!base, problem: '' }
