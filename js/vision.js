@@ -157,7 +157,7 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
   const clash = (q, list, t = .3) => list.some(o => overlap(q, o.q) > t);
   let scored = props.map((p, i) => { if (i % 40 === 0) tick('detect', i / props.length); return { ...look(p.q), n: p.n, raw: p.q } }).sort((a, b) => b.top[0].s - a.top[0].s);
   // A weak match must also look printed and be about the size of the other cards, or blank table and pocket areas slip in.
-  const real = c => { if (c.top[0].s >= .78) return true; if (detail(S.warp(c.q, PW, PH)) < .06) return false; const strong = found.filter(f => f.top[0].s >= .78).map(f => dims(f.q)[1]).sort((a, b) => a - b), m = strong[strong.length >> 1], h = dims(c.q)[1]; return !m || (h > m * .75 && h < m * 1.33) };
+  const real = c => { if (c.top[0].s >= .78) return true; if (detail(S.warp(c.q, PW, PH)) < .045) return false; const strong = found.filter(f => f.top[0].s >= .78).map(f => dims(f.q)[1]).sort((a, b) => a - b), m = strong[strong.length >> 1], h = dims(c.q)[1]; return !m || (h > m * .75 && h < m * 1.33) };
   const accept = c => { if (!real(c)) return false; found.push(c); tick('found', found.length); return true };
   for (const c of scored) {
     if (c.top[0].s < .42) break;
@@ -200,7 +200,7 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
       if (p.n < 3 || clash(p.q, found, .15) || clash(p.q, shapes, .15)) continue; const [w, h] = dims(p.q);
       if (Math.abs(w / h - RATIO) > .07 || (med ? h < med * .88 || h > med * 1.12 : area(p.q) < W * H * .03)) continue;
       // empty pockets and wood grain are flat; printed cards are not
-      if (detail(S.warp(p.q, PW, PH)) < .075) continue;
+      if (detail(S.warp(p.q, PW, PH)) < .045) continue;
       shapes.push(scored.find(s => s.raw === p.q));
     }
   } else for (const c of scored) if (!found.includes(c) && !clash(c.q, found)) { // hand-drawn box: snap to the card it roughly covers
