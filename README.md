@@ -2,7 +2,7 @@
 
 Photograph a page of Pokémon cards and see each one identified, priced and ranked. Live at https://logankramer032007-blip.github.io/cardrank/
 
-Static site on GitHub Pages plus one scheduled GitHub Action. No server, no API keys, no paid services. **Running cost: $0 per month.**
+Static site on GitHub Pages plus one scheduled GitHub Action. No paid services. Graded prices use one optional free server. **Running cost: $0 per month.**
 
 ## How it fits together
 
@@ -13,6 +13,7 @@ Static site on GitHub Pages plus one scheduled GitHub Action. No server, no API 
 | Prices, confidence, sales, grading, import/export (pure functions) | `js/core.js` |
 | Catalog, prices, history: download and cache | `js/data.js` |
 | Saved collection (IndexedDB) | `js/store.js` |
+| Graded prices | `js/graded.js`, `js/config.js`, server in `worker/` |
 | Offline app shell | `sw.js`, `manifest.webmanifest` |
 | Daily data job | `.github/workflows/market-data.yml`, `scripts/` |
 | Tests | `test/`, `.github/workflows/recognition-benchmark.yml` |
@@ -44,7 +45,7 @@ The benchmark workflow composes test photos from real card pictures (binder page
 
 **Recorded sales.** Three or more sales you record replace the marketplace price: weighted median, 50/30/20 by period, renormalised when a period is empty, with weight reduced for periods holding one or two sales. Outliers are flagged on a log scale (median absolute deviation) unless other sales support the new level. With under three sales in 180 days the window grows to 12 months. The 50/30/20 weights here are an untested assumption, because no free source of individual sales exists to test them on.
 
-**Graded.** Only from sales you record. Never estimated from the raw price.
+**Graded.** An average of sold listings from Pokémon Price Tracker (its recent weighted median, or the plain median when it flags an outlier). Three or more recent sales you record replace it. Never estimated from the raw price. Its data has no finish, so cards whose finishes share one TCGplayer listing are marked low confidence.
 
 **Confidence** starts at Moderate and moves with: number of marketplaces, how closely they agree, 30-day stability, price age, exact finish, and number of recorded sales. The reasons are listed on every card. It is a category, not a probability.
 
@@ -57,9 +58,9 @@ The benchmark workflow composes test photos from real card pictures (binder page
 | TCGdex | **In use** (catalog, pictures) | Free | Same prices as above | No | No | No | Its prices come from the two sources above, so they are not counted again |
 | ECB | **In use** | Free | | | | | Euro rate |
 | Pokémon TCG API | Not added | Free | Yes | No | No | No | Repeats TCGplayer and Cardmarket |
-| Pokémon Price Tracker | Needs an account and key | Free 100 credits a day. Its licensing page (checked 23 Dec 2026) allows showing averages on a free site with no ads, affiliate links or paid tier. Commercial use needs a Business plan | Yes | PSA and others | eBay-based | 3 days free, 6 months paid | Best route to graded prices. The key must stay in a GitHub secret. Redistributing the data itself is not allowed |
+| Pokémon Price Tracker | Built, waiting for the server in `worker/` to be deployed | Free 100 credits a day, 2 per card. Its licensing page (checked 23 Dec 2026) allows showing averages on a free site with no ads, affiliate links or paid tier | No | PSA, BGS, CGC, SGC averages | Paid plan only | No | Blends eBay and Fanatics Collect sales. Must never go in the public `market-data` branch or any bulk export |
 | PokeTrace, CompSniper, CompsAPI | Not added | Free tiers 100 to 250 requests | Yes | Varies | Varies | Varies | Need accounts. Terms for public display not confirmed |
-| eBay Marketplace Insights | Blocked | | | | Yes | 90 days | Limited release, approved partners only. `sold-worker.mjs` is an untested reference |
+| eBay Marketplace Insights | Blocked | | | | Yes | 90 days | Limited release, approved partners only |
 | PriceCharting, JustTCG, PokeData, Collectr, Goldin, Heritage, Fanatics Collect, MySlabs, PSA APR and population | Not evaluated in depth | | | | | | Not integrated. Pages are not scraped |
 
 ## Develop
@@ -72,7 +73,15 @@ python test/ui.py binder.jpg table.jpg out/    # full interface test (Playwright
 node test/bench.mjs data scenes    # recognition
 ```
 
-There are no environment variables or secrets. Push to `main` to deploy. When changing shell files, raise the version in `sw.js`.
+The site itself has no secrets. Push to `main` to deploy. When changing shell files, raise the version in `sw.js`.
+
+## Graded price server
+
+`worker/` is a small Cloudflare Worker (free plan) that keeps the Pokémon Price Tracker key private. It looks up one card at a time, only for CardRank, and saves each answer for a week. When credits run out it serves the saved copy.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/logankramer032007-blip/cardrank/tree/main/worker)
+
+Setup asks for `PPT_API_KEY`. Leave `ALLOWED_ORIGIN` as it is. Then put the Worker's address in `js/config.js`. `<address>/health` should answer `{"ok":true,"key":true}`. Tests: `node --test test/graded.test.mjs`.
 
 ## Maintenance
 

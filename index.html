@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CardRank: scan Pokémon cards, see what they're worth</title>
 <meta name="description" content="Photograph a page of Pokémon cards. CardRank identifies each one on your device and ranks them by current market price.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://raw.githubusercontent.com https://assets.tcgdex.net https://cdn.jsdelivr.net; img-src 'self' data: blob: https://assets.tcgdex.net; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' data: blob: https://raw.githubusercontent.com https://assets.tcgdex.net https://cdn.jsdelivr.net https://*.workers.dev; img-src 'self' data: blob: https://assets.tcgdex.net; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#101513"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin><link rel="preload" href="vendor/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css?v=2">
@@ -19,6 +19,6 @@
 <dialog id="sheet" aria-label="Card details"></dialog><dialog id="modal"></dialog>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <input id="files" type="file" accept="image/*" multiple hidden><input id="shot" type="file" accept="image/*" capture="environment" hidden><input id="restore" type="file" accept="application/json,.json" hidden>
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/app.js?v=4"></script>
 <noscript>CardRank needs JavaScript to read photos on your device.</noscript>
 </body></html>

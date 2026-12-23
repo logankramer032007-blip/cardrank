@@ -84,6 +84,15 @@ export function valuation(item, grade, card, prices, now = Date.now()) {
   const s = valueFromSales(item?.sales?.[grade], now), why = []
   const none = { value: null, basis: null, level: 0, why: [], sales: s, points: [] }
   if (grade !== 'Raw') {
+    const v = card?.variants?.[item?.v], feed = v?.tcg ? prices?.graded?.[v.tcg] : null, f = feed?.grades?.[grade]
+    if (f && s.used < 3) {
+      const shared = card.variants.some((o, i) => i !== item.v && o.tcg === v.tcg), age = (now - (feed.seen || feed.at)) / DAY; let level = f.count >= 20 && f.days && f.days <= 30 ? 3 : f.count >= 5 && f.days && f.days <= 90 ? 2 : 1
+      why.push(`Average of sold listings on eBay and Fanatics Collect, ${f.count} tracked in total`, f.days ? `Based on the last ${f.days} days of sales` : 'Based on all tracked sales, which may be old')
+      if (shared) { level = 1; why.push('These sales are not split by finish, so check yours before relying on it') }
+      if (age > 14) { level = 1; why.push(`Checked ${Math.round(age)} days ago`) }
+      if (s.value) why.push(`Your ${s.used} recorded sale${s.used > 1 ? 's' : ''} give ${usd(s.value)}. Three or more would be used instead`)
+      return { ...none, value: f.price, basis: 'Pokémon Price Tracker', cls: 'B', level, why, sold: { ...f, seen: feed.seen || feed.at }, soldRange: f.low && f.high ? [f.low, f.high] : null }
+    }
     if (!s.value) return { ...none, why: [s.stale ? 'Recorded sales are more than a year old' : 'No recorded sales for this grade'] }
     why.push(`${s.used} sale${s.used > 1 ? 's' : ''} you recorded`); if (s.window === 365) why.push('Few recent sales, so the window is 12 months')
     return { ...none, value: s.value, basis: 'Your recorded sales', cls: 'F', level: s.used >= 8 && s.window === 180 ? 3 : s.used >= 3 ? 2 : 1, why, range: rangeOf(s) }
