@@ -47,10 +47,11 @@ export function addSnapshot(hist, day, rows) { // rows: Map(key -> cents)
   for (const [k, v] of rows) (hist.s[k] ??= hist.d.map(() => null))[at] = v
 }
 
-export function movers(hists) {
-  const out = []
+/** Changes are listed only when the price also fits what sellers ask today, which removes glitches and stale quotes. */
+export function movers(hists, tcg) {
+  const out = [], sane = new Set(); for (const [id, subs] of Object.entries(tcg)) for (const [c, [m, low, mid]] of Object.entries(subs)) if (m && low && mid && m <= mid * 2 && m >= low * .6) sane.add(id + c)
   for (const h of hists) for (const [k, s] of Object.entries(h.s)) {
-    const now = s.at(-1); if (!now || now < 500) continue
+    const now = s.at(-1); if (!now || now < 500 || !sane.has(k)) continue
     const end = Date.parse(h.d.at(-1)), row = [k, now]
     for (const span of [7, 30]) {
       // compare medians of small windows so one noisy day cannot create a "mover"
@@ -60,8 +61,16 @@ export function movers(hists) {
     }
     out.push(row)
   }
-  const top = (i, dir) => out.filter(r => r[i] !== null && r[i] * dir > 0).sort((a, b) => dir * (b[i] - a[i])).slice(0, 60)
+  const top = (i, dir) => out.filter(r => r[i] !== null && r[i] * dir > 0 && r[i] <= 300).sort((a, b) => dir * (b[i] - a[i])).slice(0, 60)
   return { up7: top(2, 1), down7: top(2, -1), up30: top(3, 1), down30: top(3, -1) }
+}
+
+/** 7- and 30-day change (percent) and 30-day low/high for one series, from published history only. */
+export function trend(h, s) {
+  const end = Date.parse(h.d.at(-1)), at = (a, b) => h.d.flatMap((d, i) => { const g = (end - Date.parse(d)) / DAY; return s[i] && g >= a && g <= b ? [s[i]] : [] }), now = s.at(-1), med = v => v.length ? v.sort((x, y) => x - y)[v.length >> 1] : null
+  if (!now) return [null, null, null, null]
+  const chg = o => o ? Math.round((now / o - 1) * 1000) / 10 : null, m = at(0, 31)
+  return [chg(med(at(6, 9))), chg(med(at(28, 33))), Math.min(...m), Math.max(...m)]
 }
 
 async function main() {
@@ -87,15 +96,16 @@ async function main() {
     for (const [s, rows] of bySet) addSnapshot(hists.get(s), day, rows)
   }
 
-  // --- history archives, only on request (each archive is downloaded once)
-  if (backfill) {
+  // --- history archives: gaps are filled a few at a time, each archive is downloaded once
+  {
     const have = new Set([...hists.values()].flatMap(h => h.d)), now = Date.now(), want = []
     for (let a = 1; a <= 35; a++) want.push(iso(now - a * DAY))
     for (let a = 42; a <= 399; a += 7) want.push(iso(now - a * DAY))
     for (let a = 427; now - a * DAY > Date.parse('2024-02-10'); a += 28) want.push(iso(now - a * DAY))
-    let ok = 0; const tmp = join(dir, '.tmp')
+    const bad = new Set(prev.noArchive || []), errors = []; let ok = 0, tries = 0; const tmp = join(dir, '.tmp')
     for (const day of want) {
-      if (have.has(day)) continue
+      if (have.has(day) || bad.has(day) || tries >= (backfill ? 200 : 14)) continue
+      tries++
       try {
         rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true })
         const f = join(tmp, 'a.7z')
@@ -105,11 +115,11 @@ async function main() {
         for (const g of readdirSync(base)) { const p = join(base, g, 'prices'); if (existsSync(p)) rows = rows.concat(JSON.parse(readFileSync(p, 'utf8')).results ?? []) }
         record(day, rows); ok++
         if (ok % 10 === 1) console.log('archive', day, rows.length)
-      } catch (e) { console.log('archive skipped', day, e.message) }
+      } catch (e) { console.log('archive skipped', day, e.message); if (errors.length < 5) errors.push(day + ': ' + String(e.message).slice(0, 140)); if (e.fatal) bad.add(day) }
       await sleep(1200)
     }
     rmSync(tmp, { recursive: true, force: true })
-    status.backfilled = ok
+    status.archives = { added: ok, tried: tries, errors }; out.noArchive = [...bad]
   }
 
   // --- TCGplayer through TCGCSV
@@ -161,10 +171,13 @@ async function main() {
     for (const [k, s] of Object.entries(h.s)) { const v = keep.map(i => s[i] ?? null); if (v.some(x => x)) { n.s[k] = v; points += v.filter(x => x).length } }
     hists.set(id, n); writeFileSync(join(dir, 'history', id + '.json'), JSON.stringify(n))
   }
+  if (out.tcg) for (const [id, subs] of Object.entries(out.tcg.p)) for (const code of Object.keys(subs)) {
+    const h = hists.get(setOf.get(+id)), series = h?.s[id + code]; if (subs[code][0] && series) subs[code] = [...subs[code].slice(0, 3), ...trend(h, series)]
+  }
   status.historyPoints = points
   status.historyFrom = [...hists.values()].map(h => h.d[0]).filter(Boolean).sort()[0]
   writeFileSync(join(dir, 'prices.json'), JSON.stringify(out))
-  writeFileSync(join(dir, 'movers.json'), JSON.stringify({ day: out.tcg?.updated, ...movers([...hists.values()].filter(h => h.d.length)) }))
+  writeFileSync(join(dir, 'movers.json'), JSON.stringify({ day: out.tcg?.updated, ...movers([...hists.values()].filter(h => h.d.length), out.tcg?.p || {}) }))
   writeFileSync(join(dir, 'status.json'), JSON.stringify(status, null, 1))
   console.log(JSON.stringify(status, null, 1))
 }

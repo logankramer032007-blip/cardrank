@@ -43,6 +43,7 @@ jobs:
         run: |
           cd data && rm -rf .tmp
           test -s prices.json && test -s catalog.json
+          node -e 'const fs=require("fs"),c=require("crypto"),o={};for(const f of [...fs.readdirSync(".").filter(f=>/\.(json|bin)$/.test(f)&&f!=="versions.json"),...fs.readdirSync("history").map(f=>"history/"+f)])o[f]=c.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0,12);fs.writeFileSync("versions.json",JSON.stringify(o))'
           echo 'Generated data for CardRank. See README on main for sources and terms.' > README.md
           git init -q -b market-data && git add -A
           git -c user.name='CardRank bot' -c user.email='noreply@github.com' commit -qm "Market data $(date -u +%F)"

@@ -194,7 +194,10 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
       if (Math.abs(w / h - RATIO) > .07 || (med ? h < med * .88 || h > med * 1.12 : area(p.q) < W * H * .03)) continue;
       shapes.push(scored.find(s => s.raw === p.q));
     }
-  } else for (const c of scored) if (!found.includes(c) && !clash(c.q, found)) shapes.push(refine(c));
+  } else for (const c of scored) if (!found.includes(c) && !clash(c.q, found)) { // hand-drawn box: snap to the card it roughly covers
+    const b = local(c.raw, 4, [1.06, .97, .88, .8]); if (b.top[0].s > .42) { refine(b); if (b.top[0].s >= T.ACCEPT) { accept(b); continue } }
+    shapes.push({ ...c, q: c.raw });
+  }
   const cards = [...found, ...shapes].map(c => {
     const top = c.top.slice(0, 12).map(x => ({ id: ix.ids[x.i], s: +x.s.toFixed(3) }));
     return { quad: c.q.map(p => p.map(v => +v.toFixed(1))), top, sim: top[0].s, matched: found.includes(c) };
@@ -218,6 +221,29 @@ function compareRefs(cv, crop, refs) { // all RGBA 245x342
     return +best.toFixed(4);
   });
 }
-const api = { loadIndex, analyze, search, embed, features, compareRefs, Sampler, normalize, dims, center, overlap, T, PW, PH };
+/** Settles which printing a card is. Returns a straightened crop per card, and the footer strip when the number still has to be read. */
+async function resolve(cv, img, ix, cards, loadRef, ocr) {
+  const rgba = new cv.Mat(img.height, img.width, cv.CV_8UC4); rgba.data.set(img.data); const S = new Sampler(cv, rgba), out = [];
+  for (const c of cards) {
+    const crop = new Uint8ClampedArray(S.warp(c.quad, 245, 342)); // copies
+    const near = c.top.filter(x => x.s > c.top[0].s - .10).slice(0, 8); let sure = near.length === 1 && c.sim >= T.SURE;
+    if (near.length > 1) {
+      const refs = await Promise.all(near.map(x => loadRef(x.id))), r = compareRefs(cv, crop, refs);
+      near.forEach((x, i) => { x.ref = r[i]; x.score = x.s + (r[i] === null ? .15 : r[i]) * REFW });
+      const rest = c.top.slice(near.length); near.sort((a, b) => b.score - a.score); c.top = [...near, ...rest];
+      c.gap = +(near[0].score - near[1].score).toFixed(3); sure = c.sim >= T.SURE && c.gap > T.MARGIN && near[0].ref !== null;
+    } else c.gap = +(c.top[0].s - (c.top[1]?.s ?? 0)).toFixed(3);
+    c.sure = sure && c.matched;
+    const e = { crop };
+    if (!c.sure && ocr) { // bottom strip at reading size
+      const q = c.quad, k = .86, l = (a, b) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], strip = [l(q[0], q[3]), l(q[1], q[2]), q[2], q[3]];
+      e.footer = { width: ocr.w, height: ocr.h, data: new Uint8ClampedArray(S.warp(strip, ocr.w, ocr.h)) };
+    }
+    out.push(e);
+  }
+  S.free(); rgba.delete(); return out;
+}
+const REFW = .5;
+const api = { resolve, loadIndex, analyze, search, embed, features, compareRefs, Sampler, normalize, dims, center, overlap, T, PW, PH };
 root.Vision = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

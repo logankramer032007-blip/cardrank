@@ -14,6 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: pip install -q numpy opencv-python-headless --break-system-packages
+      - run: npm i --no-save --silent sharp
       - run: git fetch -q --depth 1 origin market-data && mkdir data && git archive FETCH_HEAD | tar -x -C data
       - name: Sample reference images
         run: |
@@ -30,7 +31,7 @@ jobs:
                   a=im[...,3:]/255.; im=(im[...,:3]*a+20*(1-a)).astype(np.uint8)
               cv2.imwrite(f[:-5]+".png",im)'
           ls imgs/*.png | wc -l
-      - run: REPS=4 python test/make_scenes.py imgs scenes && V=1 node test/bench.mjs data scenes report.json | tee bench.txt
+      - run: REPS=4 python test/make_scenes.py imgs scenes && V=1 node test/bench.mjs data scenes report.json | tail -400 > bench.txt; tail -40 bench.txt
       - name: Save results
         run: |
           git switch -q --orphan bench-results && git rm -rfq --cached . 2>/dev/null || true
