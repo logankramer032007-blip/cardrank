@@ -21,7 +21,7 @@ def foil(im, kind, k):
     q = rng.integers(16, 34); cell = np.hypot((xx % q) - q / 2, (yy % q) - q / 2); st = [np.exp(-((cell - q * .33) / 1.6) ** 2), (np.sin((xx + yy) / q * 6.28) > .4).astype(np.float32), cv2.GaussianBlur((rng.random((H, W)) > .985).astype(np.float32), (0, 0), 1.2) * 6][rng.integers(3)]
     b = rng.uniform(0, 3.14); d = (xx - W * rng.random()) * np.cos(b) + (yy - H * rng.random()) * np.sin(b); streak = np.exp(-(d / rng.uniform(25, 90)) ** 2)
     shine = np.clip(rb * (.35 + .65 * st[..., None]) * .75 + streak[..., None] * .8, 0, 1); al = (m * k)[..., None]
-    return np.clip((f * (1 - .35 * al) + (1 - f * .6) * shine * al) * 255, 0, 255).astype(np.uint8)
+    return np.clip((f * np.clip(1 - .35 * al, 0, 1) + (1 - f * .6) * np.clip(shine * al, 0, 1)) * 255, 0, 255).astype(np.uint8)
 def background(kind, H, W):
     if kind == 'binder': b = np.full((H, W, 3), 26, np.float32)
     elif kind == 'white': b = np.full((H, W, 3), 214, np.float32)
@@ -31,13 +31,13 @@ def background(kind, H, W):
         n = cv2.resize(rng.normal(0, 1, (H // 24, W // 24, 3)).astype(np.float32), (W, H)); b = np.array([90, 80, 70]) + n * 28
     b += cv2.GaussianBlur(rng.normal(0, 1, (H, W, 1)).astype(np.float32), (0, 0), 1.2)[..., None] * 9
     return np.clip(b, 0, 255).astype(np.uint8)
-def scene(rows, cols, bg='binder', gap=(16, 16), jitter=0, rot=0, persp=.0, light=1.0, glare=0, blur=.6, maxdim=2400, flip=False, sleeve=True, q=88, drop=0, spin=0, shiny=None):
+def scene(rows, cols, bg='binder', gap=(16, 16), jitter=0, rot=0, persp=.0, light=1.0, glare=0, blur=.6, maxdim=2400, flip=False, sleeve=True, q=88, drop=0, spin=0, shiny=None, power=(.55, 1)):
     n = rows * cols; pick = rng.choice(len(files), n, replace=False); m = 70
     W, H = cols * CW + (cols - 1) * gap[0] + 2 * m + 2 * jitter, rows * CH + (rows - 1) * gap[1] + 2 * m + 2 * jitter; im = background(bg, H, W); truth = []
     for k in range(n):
         if drop and rng.random() < drop: continue
         r, c = divmod(k, cols); a, mask = card(files[pick[k]]); fk = None
-        if shiny: fk = shiny if shiny != 'mixed' else [None, 'reverse', 'holo'][rng.integers(3)]; a = foil(a, fk, rng.uniform(.55, 1)) if fk else a
+        if shiny: fk = shiny if shiny != 'mixed' else [None, 'reverse', 'holo'][rng.integers(3)]; a = foil(a, fk, rng.uniform(*power)) if fk else a
         x = m + jitter + c * (CW + gap[0]) + rng.integers(-jitter, jitter + 1); y = m + jitter + r * (CH + gap[1]) + rng.integers(-jitter, jitter + 1)
         ang = rng.uniform(-rot, rot) + (180 if flip and rng.random() < .3 else 0) + (90 if spin and rng.random() < spin else 0)
         M = cv2.getRotationMatrix2D((CW / 2, CH / 2), ang, 1); M[:, 2] += [x, y]
@@ -62,7 +62,7 @@ S = {
  '9-pocket page': dict(rows=3, cols=3, persp=.03, glare=1), '9-pocket, heavy glare': dict(rows=3, cols=3, persp=.04, glare=5), '9-pocket, low light': dict(rows=3, cols=3, persp=.03, light=.42, blur=1.2),
  '9-pocket, 1200px photo': dict(rows=3, cols=3, persp=.03, glare=1, maxdim=1200, q=75), '9-pocket, empty pockets': dict(rows=3, cols=3, persp=.03, glare=1, drop=.3),
  '12-pocket page': dict(rows=3, cols=4, persp=.03, glare=2), '16 cards, touching': dict(rows=4, cols=4, bg='cloth', gap=(3, 3), rot=.6, persp=.03), '20 cards, messy table': dict(rows=4, cols=5, bg='cloth', gap=(45, 45), jitter=16, rot=9, persp=.04, glare=1),
- '30 cards, table': dict(rows=5, cols=6, bg='white', gap=(24, 24), jitter=6, rot=2, persp=.02), 'reverse holo page': dict(rows=3, cols=3, persp=.03, glare=1, shiny='reverse'), 'reverse holos on a table': dict(rows=2, cols=4, bg='wood', gap=(40, 40), jitter=10, rot=6, persp=.03, shiny='reverse'), 'mixed regular, holo, reverse': dict(rows=3, cols=4, persp=.03, glare=2, shiny='mixed'),
+ '30 cards, table': dict(rows=5, cols=6, bg='white', gap=(24, 24), jitter=6, rot=2, persp=.02), 'reverse holo page': dict(rows=3, cols=3, persp=.03, glare=1, shiny='reverse'), 'reverse holos on a table': dict(rows=2, cols=4, bg='wood', gap=(40, 40), jitter=10, rot=6, persp=.03, shiny='reverse'), 'reverse holos, harsh light': dict(rows=3, cols=3, persp=.04, glare=4, shiny='reverse', power=(1.3, 2)), 'mixed regular, holo, reverse': dict(rows=3, cols=4, persp=.03, glare=2, shiny='mixed'),
  '6 cards, some upside down or sideways': dict(rows=2, cols=3, bg='wood', gap=(150, 60), rot=5, flip=True, spin=.3, persp=.03)}
 man = []; reps = int(os.environ.get('REPS', 3))
 for name, kw in S.items():

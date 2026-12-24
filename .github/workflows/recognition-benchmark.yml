@@ -31,8 +31,8 @@ jobs:
                   a=im[...,3:]/255.; im=(im[...,:3]*a+20*(1-a)).astype(np.uint8)
               cv2.imwrite(f[:-5]+".png",im)'
           ls imgs/*.png | wc -l
-      - run: REPS=4 python test/make_scenes.py imgs scenes && V=1 node test/bench.mjs data scenes report.json | tail -400 > bench.txt; tail -40 bench.txt
+      - run: REPS=4 python test/make_scenes.py imgs scenes && V=1 FOILOUT=foil.json node test/bench.mjs data scenes report.json | tail -400 > bench.txt; tail -40 bench.txt
       - name: Save results
         run: |
           git switch -q --orphan bench-results && git rm -rfq --cached . 2>/dev/null || true
-          git add -f report.json bench.txt && git -c user.name='CardRank bot' -c user.email='noreply@github.com' commit -qm 'Benchmark results' && git push -qf origin HEAD:bench-results
+          git add -f report.json bench.txt foil.json && git -c user.name='CardRank bot' -c user.email='noreply@github.com' commit -qm 'Benchmark results' && git push -qf origin HEAD:bench-results

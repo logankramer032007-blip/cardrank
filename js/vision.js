@@ -208,7 +208,7 @@ function analyze(cv, img, ix, opt = {}) { // img: {data,width,height}
     shapes.push({ ...c, q: c.raw });
   }
   const cards = [...found, ...shapes].map(c => {
-    const top = c.top.slice(0, 12).map(x => ({ id: ix.ids[x.i], s: +x.s.toFixed(3) }));
+    const top = c.top.slice(0, 16).map(x => ({ id: ix.ids[x.i], s: +x.s.toFixed(3) }));
     return { quad: c.q.map(p => p.map(v => +v.toFixed(1))), top, sim: top[0].s, matched: found.includes(c) };
   });
   // reading order
@@ -230,11 +230,35 @@ function compareRefs(cv, crop, refs) { // all RGBA 245x342
     return +best.toFixed(4);
   });
 }
+/** Match on the picture window alone. A reverse holo shines everywhere else, so its picture still compares cleanly. */
+function artMatch(cv, crop, refs) {
+  const W = 245, H = 342, N = W * H, lum = d => { const m = new cv.Mat(H, W, cv.CV_32FC1), b = new cv.Mat(); for (let i = 0; i < N; i++) m.data32F[i] = .299 * d[i * 4] + .587 * d[i * 4 + 1] + .114 * d[i * 4 + 2]; cv.GaussianBlur(m, m, new cv.Size(0, 0), 1.4); cv.GaussianBlur(m, b, new cv.Size(0, 0), 12); const o = new Float32Array(N); for (let i = 0; i < N; i++) o[i] = m.data32F[i] - b.data32F[i]; m.delete(); b.delete(); return o };
+  const c = lum(crop);
+  return refs.map(d => { if (!d) return null; const r = lum(d); let best = -1;
+    for (let dy = -8; dy <= 8; dy += 2) for (let dx = -8; dx <= 8; dx += 2) { let xy = 0, xx = 0, yy = 0; for (let y = 42; y < 172; y += 2) for (let x = 24; x < 221; x += 2) { const a = c[(y + dy) * W + x + dx], b = r[y * W + x]; xy += a * b; xx += a * a; yy += b * b } const v = xy / Math.sqrt(xx * yy || 1); if (v > best) best = v }
+    return +best.toFixed(3) });
+}
+/** How much rainbow colour the photo adds to the picture and to the rest of the card, compared with the flat reference.
+    White glare changes brightness, not colour, so it counts for little. */
+function foilness(crop, ref) {
+  const W = 245, box = (d, x, y) => { let r = 0, g = 0, b = 0; for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const o = ((y + j) * W + x + i) * 4; r += d[o]; g += d[o + 1]; b += d[o + 2] } return [r / 36, g / 36, b / 36] };
+  const zone = keep => { const A = [], B = []; for (let y = 18; y < 320; y += 6) for (let x = 15; x < 225; x += 6) if (keep(x, y)) { A.push(box(crop, x, y)); B.push(box(ref, x, y)) }
+    const n = A.length; let out = 0, light = 0; for (const a of A) light += (a[0] + a[1] + a[2]) / 3 / n;
+    for (const f of [p => p[0] - p[1], p => p[2] - p[1]]) { const u = B.map(f), v = A.map(f), mu = u.reduce((s, k) => s + k, 0) / n, mv = v.reduce((s, k) => s + k, 0) / n; let c = 0, q = 0; for (let i = 0; i < n; i++) { c += (u[i] - mu) * (v[i] - mv); q += (u[i] - mu) ** 2 } const k = q ? Math.max(0, c / q) : 0; let e = 0; for (let i = 0; i < n; i++) e += (v[i] - mv - k * (u[i] - mu)) ** 2; out += e / n } return Math.sqrt(out / 2) / (light + 25) };
+  const art = (x, y) => y > 44 && y < 166 && x > 26 && x < 214, near = (x, y) => y > 32 && y < 180;
+  return { art: +zone(art).toFixed(4), body: +zone((x, y) => !near(x, y)).toFixed(4) };
+}
+
 /** Settles which printing a card is. Returns a straightened crop per card, and the footer strip when the number still has to be read. */
 async function resolve(cv, img, ix, cards, loadRef, ocr) {
   const rgba = new cv.Mat(img.height, img.width, cv.CV_8UC4); rgba.data.set(img.data); const S = new Sampler(cv, rgba), out = [];
   for (const c of cards) {
     const crop = new Uint8ClampedArray(S.warp(c.quad, 245, 342)); // copies
+    if (c.sim < RESCUE) { // foil or glare hid part of the card: try the picture alone against the likeliest cards
+      const list = c.top.slice(0, 16), a = artMatch(cv, crop, await Promise.all(list.map(x => loadRef(x.id)))); const by = list.map((x, i) => [x, a[i] ?? -1]).sort((p, q) => q[1] - p[1]);
+      c.art = by[0][1]; const rival = by.find(p => p[1] < by[0][1] - .12);
+      if (by[0][1] >= ART && (rival || by.length === 1)) { const keep = by.filter(p => p[1] >= by[0][1] - .12).map(p => p[0]); keep.forEach(x => x.s = Math.max(x.s, .80 - (c.top[0].s - x.s) * .5)); keep.sort((p, q) => q.s - p.s); c.top = [...keep, ...c.top.filter(x => !keep.includes(x)).map(x => ({ ...x, s: Math.min(x.s, .6) }))]; c.sim = c.top[0].s; c.matched = true; c.rescued = true }
+    }
     const near = c.top.filter(x => x.s > c.top[0].s - .10).slice(0, 8); let sure = near.length === 1 && c.sim >= T.SURE;
     if (near.length > 1) {
       const refs = await Promise.all(near.map(x => loadRef(x.id))), r = compareRefs(cv, crop, refs);
@@ -243,6 +267,7 @@ async function resolve(cv, img, ix, cards, loadRef, ocr) {
       c.gap = +(near[0].score - near[1].score).toFixed(3); sure = c.sim >= T.SURE && c.gap > T.MARGIN && near[0].ref !== null;
     } else c.gap = +(c.top[0].s - (c.top[1]?.s ?? 0)).toFixed(3);
     c.sure = sure && c.matched;
+    if (c.matched && c.sim >= T.SURE) { const r = await loadRef(c.top[0].id); if (r) c.foil = foilness(crop, r) }
     const e = { crop };
     if (!c.sure && ocr) { // bottom strip at reading size
       const q = c.quad, k = .86, l = (a, b) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], strip = [l(q[0], q[3]), l(q[1], q[2]), q[2], q[3]];
@@ -252,7 +277,7 @@ async function resolve(cv, img, ix, cards, loadRef, ocr) {
   }
   S.free(); rgba.delete(); return out;
 }
-const REFW = .5;
-const api = { detail, resolve, loadIndex, analyze, search, embed, features, compareRefs, Sampler, normalize, dims, center, overlap, T, PW, PH };
+const REFW = .5, RESCUE = .80, ART = .45;
+const api = { artMatch, foilness, detail, resolve, loadIndex, analyze, search, embed, features, compareRefs, Sampler, normalize, dims, center, overlap, T, PW, PH };
 root.Vision = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);
