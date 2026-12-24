@@ -267,7 +267,7 @@ async function resolve(cv, img, ix, cards, loadRef, ocr) {
       c.gap = +(near[0].score - near[1].score).toFixed(3); sure = c.sim >= T.SURE && c.gap > T.MARGIN && near[0].ref !== null;
     } else c.gap = +(c.top[0].s - (c.top[1]?.s ?? 0)).toFixed(3);
     c.sure = sure && c.matched;
-    if (c.matched && c.sim >= T.SURE) { const r = await loadRef(c.top[0].id); if (r) c.foil = foilness(crop, r) }
+    if (c.matched && c.sim >= T.SURE) { const r = await loadRef(c.top[0].id); if (r) { c.foil = foilness(crop, r); c.shiny = c.foil.body > .11 && c.foil.body > c.foil.art * 1.8; if (c.shiny && near.length > 1 && c.gap < .12) c.sure = false } }
     const e = { crop };
     if (!c.sure && ocr) { // bottom strip at reading size
       const q = c.quad, k = .86, l = (a, b) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], strip = [l(q[0], q[3]), l(q[1], q[2]), q[2], q[3]];

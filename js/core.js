@@ -32,7 +32,7 @@ export function marketFor(card, vi, prices) {
   if (t) {
     const pick = pickSub(v.label, t, card.variants.some((o, i) => i !== vi && o.tcg === v.tcg))
     if (pick) {
-      const [m, low, mid, d7, d30, lo30, hi30] = t[pick.code]; out.exact = pick.exact; out.key = v.tcg + pick.code
+      const [m, low, mid, d7, d30, lo30, hi30] = t[pick.code]; out.exact = pick.exact; out.key = v.tcg + pick.code; out.printing = subName(pick.code)
       if (m) out.points.push({ source: 'TCGplayer', kind: 'Market price', cls: 'C', usd: m / 100, original: m / 100, currency: 'USD', updated: prices.tcg.updated, finish: subName(pick.code), low: low ? low / 100 : null, mid: mid ? mid / 100 : null, url: 'https://www.tcgplayer.com/product/' + v.tcg })
       else if (low) out.asking = { source: 'TCGplayer', kind: 'Lowest asking price', cls: 'E', usd: low / 100, updated: prices.tcg.updated, url: 'https://www.tcgplayer.com/product/' + v.tcg }
       if (m) Object.assign(out, { d7: d7 ?? null, d30: d30 ?? null, lo30: lo30 ? lo30 / 100 : null, hi30: hi30 ? hi30 / 100 : null })
@@ -120,7 +120,9 @@ export function valuation(item, grade, card, prices, now = Date.now()) {
   if (tcg?.mid && tcg.usd > tcg.mid * 3) { level = Math.min(level, 2) - 1; why.push(`Most sellers ask far less (${usd(tcg.mid)})`) }
   if (!m.exact) { level--; why.push('The listing does not name this exact finish') }
   if (age > 4) { level--; why.push(`Prices are ${Math.round(age)} days old`) }
-  const cond = item.condition && item.condition !== 'Near Mint'; if (cond) { level = Math.min(level, 1); why.push(`Sources do not price ${item.condition} copies separately, so this may be too high`) }
+  const cond = item.condition && item.condition !== 'Near Mint', worn = cond && m.exact ? prices.conditions?.[card.variants[item.v]?.tcg] : null, wp = worn?.c?.[m.printing]?.[item.condition]
+  if (wp && wp <= lead.usd * 1.1) return { ...none, ...m, value: wp, basis: 'Pokémon Price Tracker', cls: 'C', level: tcg ? Math.max(1, Math.min(level, 2)) : 1, why: [`TCGplayer price for ${item.condition} copies of this finish`, `Near mint is ${usd(lead.usd)}`, ...(tcg ? [] : ['TCGplayer has no near mint price to compare'])], worn: true, range: null }
+  if (cond) { level = Math.min(level, 1); why.push(`This is the near mint price. No ${item.condition} price was found for this finish, so it may be too high`) }
   const ends = [m.lo30, m.hi30, lead.usd, tcg && cm ? cm.usd : null].filter(Number.isFinite)
   return { ...none, ...m, value: lead.usd, basis: lead.source, cls: lead.cls, level: Math.max(1, Math.min(4, level)), why, stale: age > 4, range: ends.length > 1 ? [Math.min(...ends), Math.max(...ends)] : null }
 }

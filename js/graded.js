@@ -20,6 +20,13 @@ export async function fetchCard(id) {
   })())
   return inflight.get(id)
 }
+// Prices for worn copies, looked up only when a card is marked as worn.
+let worn = {}, wornP; export const conditions = () => worn
+export const loadWorn = () => wornP ??= Store.get('worn').then(x => { worn = x || {} }).catch(() => {})
+export async function fetchWorn(id) {
+  if (!base || !id) return false; await loadWorn(); if ((worn[id] && Date.now() - worn[id].at < WEEK) || Date.now() < blockedUntil) return false
+  try { const r = await fetch(`${base}/conditions?id=${id}`, { signal: AbortSignal.timeout(16000) }), d = await r.json(); if (!r.ok || !d.c) { if (d.error === 'limit') { state.problem = 'limit'; blockedUntil = Date.now() + 30 * 60000 } return false } worn[id] = { at: Date.now(), c: d.c }; Store.put('worn', worn).catch(() => {}); return true } catch { return false }
+}
 /** Fills in owned cards a few at a time, in the order given. */
 export async function fill(ids, onNew, max = 20) { if (!base) return; await load(); let n = 0; for (const id of [...new Set(ids)]) { if (n >= max || Date.now() < blockedUntil) break; if (!id || fresh(id)) continue; n++; if (await fetchCard(id)) onNew() } }
 export const message = () => ({ limit: 'Today\'s free lookups are used up. This card will fill in tomorrow.', setup: 'Graded prices are not set up yet.', key: 'The graded price key was refused.', provider: 'Graded prices did not load. Try again in a minute.' })[state.problem] || ''

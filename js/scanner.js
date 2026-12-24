@@ -7,7 +7,7 @@ function call(msg, transfer = [], onProgress) {
   return new Promise((ok, no) => { const id = ++seq; calls.set(id, { ok, no, onProgress }); worker.postMessage({ ...msg, id }, transfer) })
 }
 function start() {
-  worker = new Worker('js/worker.js?v=5')
+  worker = new Worker('js/worker.js?v=6')
   worker.onmessage = ({ data: m }) => { const c = calls.get(m.id); if (!c) return; if (m.type === 'progress') return c.onProgress?.(m); calls.delete(m.id); m.type === 'error' ? c.no(Error(m.message)) : c.ok(m) }
   worker.onerror = e => { for (const c of calls.values()) c.no(Error(e.message || 'Recognition engine could not start')); calls.clear(); worker = null; readyP = null }
 }
@@ -42,9 +42,14 @@ export const defaultFinish = firstFinish
 
 // Below this similarity the best match is a guess: in the benchmark every wrong match scored under .71 and 99% of right ones over .83.
 const WEAK = .74
+/** Chooses the finish. Rainbow shine outside the picture means reverse holo, if this card was printed that way. */
+export function pickFinish(c, prices) {
+  const card = D.card(c.id); c.v = firstFinish(card, prices); c.looks = false; if (!c.shiny) return
+  const rev = card.variants.findIndex(v => v.label === 'Reverse holo'); if (rev >= 0) { c.v = rev; c.looks = true }
+}
 function toCard(r, extra, prices) {
   const cands = r.top.map(t => t.id).filter(id => D.card(id)), c = { quad: r.quad, top: cands, sim: r.sim, crop: thumb(extra.crop), footer: r.matched ? extra.footer : null, weak: r.matched && r.sim < WEAK, state: !r.matched || !cands.length || r.sim < WEAK ? 'none' : r.sure ? 'ok' : 'check', near: r.top.filter(t => t.score !== undefined).map(t => t.id) }
-  if (c.state !== 'none') { c.id = cands[0]; c.v = firstFinish(D.card(c.id), prices) }
+  c.shiny = !!r.shiny; if (c.state !== 'none') { c.id = cands[0]; pickFinish(c, prices) }
   c.why = c.state === 'ok' ? 'Artwork matches one printing' : c.state === 'check' ? 'Artwork matches, but this picture was printed more than once' : 'No match in the English catalog'
   if (c.state === 'check' && c.near.length < 2) c.why = 'Weak match. Compare it with your card.'
   if (c.weak) c.why = 'Not sure what this is, so it is not priced. Pick the card, or retake the photo with less glare.'
@@ -68,7 +73,7 @@ async function readFooters(job, cards, prices, update) {
     try {
       const near = [...new Set([...c.near, ...c.top.slice(0, 12)])].map(D.card).filter(Boolean).map(x => ({ id: x.id, number: x.localId, total: x.total })); let hit = null
       for (const [right, light] of [[true, false], [false, false], [false, true], [true, true]]) { const { data } = await w.recognize(corner(c.footer, right, light)); if (hit = readNumber(data.text, near)) break }
-      if (hit && (c.state === 'check' || c.weak) && !c.edited) { c.id = hit; c.v = firstFinish(D.card(hit), prices); c.state = 'ok'; c.weak = false; c.why = 'Artwork matches and the printed number was read'; c.top = [hit, ...c.top.filter(x => x !== hit)] }
+      if (hit && (c.state === 'check' || c.weak) && !c.edited) { c.id = hit; pickFinish(c, prices); c.state = 'ok'; c.weak = false; c.why = 'Artwork matches and the printed number was read'; c.top = [hit, ...c.top.filter(x => x !== hit)] }
     } catch {} finally { c.footer = null }
     update()
   }
