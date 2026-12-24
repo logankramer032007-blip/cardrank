@@ -17,6 +17,11 @@ def augment(im, rng, level=1.0):
     f = o.astype(np.float32) / 255
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); a = rng.uniform(0, 6.28); t = (np.cos(a) * (xx / w - .5) + np.sin(a) * (yy / h - .5))
     f = f ** rng.uniform(.7, 1.45) * rng.uniform(.55, 1.25) * (1 + t * rng.uniform(0, .6) * level)[..., None] * rng.uniform(.82, 1.18, 3).astype(np.float32)
+    if rng.random() < .45:  # foil: colour bands and streaks over the picture, over everything else, or over the whole card
+        art = (yy > .115 * h) & (yy < .505 * h) & (xx > .085 * w) & (xx < .915 * w); kind = rng.integers(4); z = (~art if kind < 2 else art if kind == 2 else art | True).astype(np.float32)
+        v = (xx * np.cos(a + 1) + yy * np.sin(a + 1)) / rng.uniform(40, 220) * 6.28 + rng.uniform(0, 6.28); d = ((xx - rng.uniform(0, w)) * np.cos(a) + (yy - rng.uniform(0, h)) * np.sin(a)) / rng.uniform(12, 60)
+        c = np.stack([.5 + .5 * np.sin(v + o) for o in rng.permutation([0, 2.1, 4.2])], 2) * rng.uniform(.2, .8) + np.exp(-d ** 2)[..., None] * rng.uniform(.2, .9)
+        f = f + (1 - np.clip(f, 0, 1) * .6) * np.clip(c, 0, 1) * (z * rng.uniform(.3, 1.1))[..., None]
     if rng.random() < .5:
         cx, cy, r1, r2 = rng.uniform(0, w), rng.uniform(0, h), rng.uniform(.08, .35) * w, rng.uniform(.05, .3) * h
         g = np.exp(-(((xx - cx) / r1) ** 2 + ((yy - cy) / r2) ** 2)); f = f + (1 - f) * (g * rng.uniform(.3, .95))[..., None]

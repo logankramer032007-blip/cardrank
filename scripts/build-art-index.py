@@ -6,12 +6,13 @@ glare). Only these numbers are published, never the images."""
 import sys, json, asyncio, os, base64, time
 import numpy as np, cv2, aiohttp
 from features import features, augment, PW, PH
-D = sys.argv[1]; FULL = '--full' in sys.argv; DIM = 128; Q = 300.0
+D = sys.argv[1]; FULL = '--full' in sys.argv; DIM = 128; Q = 300.0; MODEL = 2  # raise when features or augmentation change
 UA = {'User-Agent': 'CardRank/2.0'}
 cat = json.load(open(f'{D}/catalog.json')); sets = cat['sets']
 rows = [(f"{sets[c[0]][0]}-{c[1]}", c) for c in cat['cards']]
 meta_f, bin_f = f'{D}/art.json', f'{D}/art.bin'
 old = json.load(open(meta_f)) if os.path.exists(meta_f) and not FULL else None
+if old and old.get('model', 1) != MODEL: old = None; FULL = True
 have = set(old['ids']) if old else set()
 todo = [r for r in rows if r[0] not in have]
 
@@ -94,6 +95,6 @@ else:
                   simCorrect=[round(float(x), 3) for x in np.percentile(best[ok], [1, 5, 50])], simWrong=[round(float(x), 3) for x in np.percentile(best[~nm], [50, 95])] if (~nm).any() else [])
     r2 = E[rng.permutation(len(ids))[:3000]]; G = r2 @ r2.T; np.fill_diagonal(G, -1); report['nearestOther'] = [round(float(x), 3) for x in np.percentile(G.max(1), [50, 95])]
 B.tofile(bin_f)
-json.dump(dict(v=1, dim=DIM, pw=PW, ph=PH, n=len(all_ids), ids=all_ids, src=srcs, mean=base64.b64encode(np.asarray(mean, '<f4').tobytes()).decode(),
+json.dump(dict(v=1, model=MODEL, dim=DIM, pw=PW, ph=PH, n=len(all_ids), ids=all_ids, src=srcs, mean=base64.b64encode(np.asarray(mean, '<f4').tobytes()).decode(),
                scale=[float(x) for x in sc[:, 0]], proj=base64.b64encode(P16.tobytes()).decode(), selfTest=report), open(meta_f, 'w'), separators=(',', ':'))
 print(len(all_ids), 'cards indexed; added', len(ids), json.dumps(report))
