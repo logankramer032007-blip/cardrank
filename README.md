@@ -91,8 +91,9 @@ Setup asks for `PPT_API_KEY`. Leave `ALLOWED_ORIGIN` as it is. Then put the Work
 
 ## Known limits
 
-- English cards only. Finish, 1st Edition stamps and condition are not detected from photos, so check the finish on valuable cards.
-- Sources do not separate conditions. Values are for near mint copies.
+- English cards only. 1st Edition stamps and condition are not detected from photos. Reverse holo is suggested from rainbow shine outside the picture and always marked as a guess. The cut-off was set on simulated foil, and a reverse holo photographed without visible shine will read as normal.
+- Shine is measured against a reference picture, so cards without a TCGdex picture get no finish suggestion.
+- Prices for worn copies are looked up through the Worker (`/conditions`) when a card in the collection is marked as worn. They are TCGplayer prices for that finish and condition. If there is none, the near mint price is shown with a warning. No discount is ever estimated.
 - The collection is stored in one browser. Use Settings, Download backup.
 - Results are estimates, not appraisals, and cannot verify authenticity or predict a grade.
 
