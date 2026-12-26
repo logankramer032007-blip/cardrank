@@ -1,0 +1,29 @@
+{
+ "ran": "2026-12-26T22:15:33.513Z",
+ "sources": {
+  "tcgplayer": {
+   "ok": true,
+   "products": 22394,
+   "groups": 222,
+   "failed": 0,
+   "updated": "2026-12-26T20:05:26+0000"
+  },
+  "cardmarket": {
+   "ok": true,
+   "products": 21929,
+   "updated": "2026-12-26T02:44:40+0100"
+  },
+  "fx": {
+   "ok": true,
+   "usd": 1.0695,
+   "day": "2026-12-24"
+  }
+ },
+ "archives": {
+  "added": 14,
+  "tried": 14,
+  "errors": []
+ },
+ "historyPoints": 3314720,
+ "historyFrom": "2025-04-09"
+}
