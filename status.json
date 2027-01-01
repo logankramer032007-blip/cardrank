@@ -1,0 +1,35 @@
+{
+ "ran": "2027-01-01T22:19:00.120Z",
+ "sources": {
+  "tcgplayer": {
+   "ok": true,
+   "products": 22401,
+   "groups": 222,
+   "failed": 0,
+   "updated": "2027-01-01T20:05:48+0000"
+  },
+  "cardmarket": {
+   "ok": true,
+   "products": 21929,
+   "updated": "2027-01-01T02:42:41+0100"
+  },
+  "fx": {
+   "ok": true,
+   "usd": 1.0585,
+   "day": "2026-12-31"
+  }
+ },
+ "archives": {
+  "added": 0,
+  "tried": 14,
+  "errors": [
+   "2026-11-20: 403 https://tcgcsv.com/archive/tcgplayer/prices-2026-11-20.ppmd.7z",
+   "2026-11-13: 403 https://tcgcsv.com/archive/tcgplayer/prices-2026-11-13.ppmd.7z",
+   "2026-11-06: 403 https://tcgcsv.com/archive/tcgplayer/prices-2026-11-06.ppmd.7z",
+   "2026-10-30: 403 https://tcgcsv.com/archive/tcgplayer/prices-2026-10-30.ppmd.7z",
+   "2026-10-23: 403 https://tcgcsv.com/archive/tcgplayer/prices-2026-10-23.ppmd.7z"
+  ]
+ },
+ "historyPoints": 3281037,
+ "historyFrom": "2025-04-09"
+}
